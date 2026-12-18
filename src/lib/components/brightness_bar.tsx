@@ -51,10 +51,6 @@ const UICompositionProxy: VFC = useUIComposition
     }
   : () => null;
 
-let triggeredAt = 0;
-let controllingBrightness = true; // Always show brightness bar when brightness changes
-let brightnessLock = false;
-
 export const BrightnessBar: VFC = () => {
   const { settings } = appContext;
 
@@ -114,32 +110,45 @@ export const BrightnessBar: VFC = () => {
   useEffect(() => {
     const brightnessRegistration =
       window.SteamClient.System.Display.RegisterForBrightnessChanges(
-        async (data: { flBrightness: number }) => {
-          triggeredAt = Date.now();
+        (data: { flBrightness: number }) => {
           setBrightnessPercentage(Math.round(data.flBrightness * 100));
-
-          if (brightnessLock || !controllingBrightness) return;
-
-          brightnessLock = true;
-
-          const displayDuration = 1000;
-
-          setVisible(true);
-
-          while (Date.now() - triggeredAt < displayDuration - 100) {
-            await new Promise((resolve) =>
-              setTimeout(resolve, displayDuration),
-            );
-          }
-
-          setVisible(false);
-
-          brightnessLock = false;
         },
       );
 
+    return () => brightnessRegistration.unregister();
+  }, []);
+
+  useEffect(() => {
+    const { serverAPI } = appContext;
+    let disposed = false;
+
+    async function watchShortcut() {
+      let previous: boolean | null = null;
+      while (!disposed) {
+        try {
+          const args: { previous: boolean | null } = { previous };
+          const response = await serverAPI.callPluginMethod<
+            typeof args,
+            boolean
+          >("wait_for_shortcut_visibility", args);
+          if (disposed) return;
+          if (response.success) {
+            previous = response.result;
+            setVisible(response.result);
+            continue;
+          }
+        } catch {
+          if (disposed) return;
+        }
+        previous = null;
+        setVisible(false);
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+    }
+
+    watchShortcut();
     return () => {
-      brightnessRegistration.unregister();
+      disposed = true;
     };
   }, []);
 

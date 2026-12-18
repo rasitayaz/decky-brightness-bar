@@ -7,7 +7,7 @@
     "watch": "rollup -c -w",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "tsc --noEmit && pnpm build && node --test tests/*.test.cjs && python3 -m unittest discover -s tests"
   },
   "repository": {
     "type": "git",
