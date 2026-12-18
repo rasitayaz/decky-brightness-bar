@@ -93,8 +93,23 @@ export const BrightnessBar: VFC = () => {
     };
   }, []);
 
-  const [brightnessPercentage, setBrightnessPercentage] = useState(0);
+  const [brightnessPercentage, setBrightnessPercentage] = useState<
+    number | null
+  >(null);
   const [visible, setVisible] = useState(false);
+  const [previewVisible, setPreviewVisible] = useState(
+    appContext.previewVisible,
+  );
+  const barVisible = visible || previewVisible;
+
+  useEffect(() => {
+    const context = appContext;
+    const updatePreview = () => setPreviewVisible(context.previewVisible);
+    context.previewEvents.addEventListener("change", updatePreview);
+    updatePreview();
+    return () =>
+      context.previewEvents.removeEventListener("change", updatePreview);
+  }, []);
 
   useEffect(() => {
     const brightnessRegistration =
@@ -138,7 +153,9 @@ export const BrightnessBar: VFC = () => {
         background: containerColor,
         color: iconColor,
         boxShadow:
-          visible && containerShadow ? "0px 0px 10px rgb(0 0 0 / 50%)" : "none",
+          barVisible && containerShadow
+            ? "0px 0px 10px rgb(0 0 0 / 50%)"
+            : "none",
         borderRadius: containerRadius,
         display: "flex",
         flexDirection: "row",
@@ -151,11 +168,11 @@ export const BrightnessBar: VFC = () => {
         paddingBottom: 7,
         zIndex: 7001, // volume bar is 7000
         position: "fixed",
-        transform: `translateY(${visible ? 0 : -150}%)`,
+        transform: `translateY(${barVisible ? 0 : -150}%)`,
         transition: "transform 0.22s cubic-bezier(0, 0.73, 0.48, 1)",
       }}
     >
-      {visible && <UICompositionProxy />}
+      {barVisible && <UICompositionProxy />}
       <BrightnessIcon size={20} />
       <div
         id="brightness_bar"
@@ -170,7 +187,7 @@ export const BrightnessBar: VFC = () => {
           style={{
             display: "block",
             height: "100%",
-            width: `${brightnessPercentage}%`,
+            width: `${brightnessPercentage ?? (previewVisible ? 50 : 0)}%`,
             backgroundColor: barColor,
             borderRadius: 3,
           }}

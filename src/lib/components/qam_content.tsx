@@ -36,6 +36,12 @@ export const QAMContent: VFC = () => {
   const containerRadiusOptions = ["0px", "5px", "10px", "15px", "20px", "30px"];
 
   useEffect(() => {
+    const context = appContext;
+    context.setPreviewVisible(true);
+    return () => context.setPreviewVisible(false);
+  }, []);
+
+  useEffect(() => {
     settings.load(Setting.BarColor).then(setBarColor);
     settings.load(Setting.EmptyBarColor).then(setEmptyBarColor);
     settings.load(Setting.ContainerColor).then(setContainerColor);
