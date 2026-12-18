@@ -1,4 +1,4 @@
-import { findModuleChild } from "decky-frontend-lib";
+import * as DFL from "decky-frontend-lib";
 import { VFC, useEffect, useState } from "react";
 import { appContext } from "../utils/context";
 import { Setting } from "../utils/settings";
@@ -12,29 +12,44 @@ enum UIComposition {
   OverlayKeyboard = 4,
 }
 
-type UseUIComposition = (composition: UIComposition) => {
+type UseUIComposition = (
+  composition: UIComposition,
+  name: string,
+) => {
   releaseComposition: () => void;
 };
 
-const useUIComposition: UseUIComposition = findModuleChild((m) => {
-  if (typeof m !== "object") return undefined;
-  for (let prop in m) {
-    if (
-      typeof m[prop] === "function" &&
-      m[prop].toString().includes("AddMinimumCompositionStateRequest") &&
-      m[prop].toString().includes("ChangeMinimumCompositionStateRequest") &&
-      m[prop].toString().includes("RemoveMinimumCompositionStateRequest") &&
-      !m[prop].toString().includes("m_mapCompositionStateRequests")
-    ) {
-      return m[prop];
-    }
-  }
-});
+function isUICompositionHook(value: unknown): value is UseUIComposition {
+  if (typeof value !== "function") return false;
+  const source = Function.prototype.toString.call(value);
+  return (
+    source.includes("AddMinimumCompositionStateRequest") &&
+    source.includes("ChangeMinimumCompositionStateRequest") &&
+    source.includes("RemoveMinimumCompositionStateRequest") &&
+    !source.includes("m_mapCompositionStateRequests")
+  );
+}
 
-const UICompositionProxy: VFC = () => {
-  useUIComposition(UIComposition.Notification);
-  return null;
+// Decky 4 exposes unexported Steam module variables through findVar.
+const { findVar } = DFL as typeof DFL & {
+  findVar?: (
+    filter: typeof isUICompositionHook,
+  ) => UseUIComposition | undefined;
 };
+
+const useUIComposition: UseUIComposition | undefined =
+  findVar?.(isUICompositionHook) ??
+  DFL.findModuleChild((module) => {
+    if (!module || typeof module !== "object") return undefined;
+    return Object.values(module).find(isUICompositionHook);
+  });
+
+const UICompositionProxy: VFC = useUIComposition
+  ? () => {
+      useUIComposition(UIComposition.Notification, "BrightnessBar");
+      return null;
+    }
+  : () => null;
 
 let triggeredAt = 0;
 let controllingBrightness = true; // Always show brightness bar when brightness changes
@@ -45,19 +60,19 @@ export const BrightnessBar: VFC = () => {
 
   const [barColor, setBarColor] = useState<string>(settings.defaults.barColor);
   const [emptyBarColor, setEmptyBarColor] = useState<string>(
-    settings.defaults.emptyBarColor
+    settings.defaults.emptyBarColor,
   );
   const [containerColor, setContainerColor] = useState<string>(
-    settings.defaults.containerColor
+    settings.defaults.containerColor,
   );
   const [iconColor, setIconColor] = useState<string>(
-    settings.defaults.iconColor
+    settings.defaults.iconColor,
   );
   const [containerRadius, setContainerRadius] = useState<string>(
-    settings.defaults.containerRadius
+    settings.defaults.containerRadius,
   );
   const [containerShadow, setContainerShadow] = useState<boolean>(
-    settings.defaults.containerShadow
+    settings.defaults.containerShadow,
   );
 
   useEffect(() => {
@@ -98,14 +113,14 @@ export const BrightnessBar: VFC = () => {
 
           while (Date.now() - triggeredAt < displayDuration - 100) {
             await new Promise((resolve) =>
-              setTimeout(resolve, displayDuration)
+              setTimeout(resolve, displayDuration),
             );
           }
 
           setVisible(false);
 
           brightnessLock = false;
-        }
+        },
       );
 
     return () => {
