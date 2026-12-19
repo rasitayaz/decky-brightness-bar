@@ -1,11 +1,13 @@
 {
   "name": "decky-brightness-bar",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "description": "A plugin for Decky that displays a brightness bar when the brightness is changed.",
   "scripts": {
     "build": "shx rm -rf dist && rollup -c",
     "watch": "rollup -c -w",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "tsc --noEmit && pnpm build && node --test tests/*.test.cjs && python3 -m unittest discover -s tests"
   },
   "repository": {
     "type": "git",
@@ -34,6 +36,7 @@
     "@types/react": "16.14.0",
     "@types/webpack": "^5.28.5",
     "decky-frontend-lib": "^3.25.0",
+    "prettier": "3",
     "rollup": "^2.79.1",
     "rollup-plugin-import-assets": "^1.1.1",
     "shx": "^0.3.4",

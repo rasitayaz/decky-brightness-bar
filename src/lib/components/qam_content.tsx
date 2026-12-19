@@ -18,22 +18,28 @@ export const QAMContent: VFC = () => {
 
   const [barColor, setBarColor] = useState<string>(settings.defaults.barColor);
   const [emptyBarColor, setEmptyBarColor] = useState<string>(
-    settings.defaults.emptyBarColor
+    settings.defaults.emptyBarColor,
   );
   const [containerColor, setContainerColor] = useState<string>(
-    settings.defaults.containerColor
+    settings.defaults.containerColor,
   );
   const [iconColor, setIconColor] = useState<string>(
-    settings.defaults.iconColor
+    settings.defaults.iconColor,
   );
   const [containerRadius, setContainerRadius] = useState<string>(
-    settings.defaults.containerRadius
+    settings.defaults.containerRadius,
   );
   const [containerShadow, setContainerShadow] = useState<boolean>(
-    settings.defaults.containerShadow
+    settings.defaults.containerShadow,
   );
 
   const containerRadiusOptions = ["0px", "5px", "10px", "15px", "20px", "30px"];
+
+  useEffect(() => {
+    const context = appContext;
+    context.setPreviewVisible(true);
+    return () => context.setPreviewVisible(false);
+  }, []);
 
   useEffect(() => {
     settings.load(Setting.BarColor).then(setBarColor);
@@ -55,7 +61,7 @@ export const QAMContent: VFC = () => {
               await new Promise((resolve) => setTimeout(resolve, 1000));
               serverAPI.routerHook.addGlobalComponent(
                 "BrightnessBar",
-                BrightnessBar
+                BrightnessBar,
               );
             }}
             layout={"below"}
@@ -170,7 +176,7 @@ const ColorPickerRow: VFC<{
               defaultA={hslArray[3] ?? 1}
               title={title}
               closeModal={() => {}}
-            />
+            />,
           )
         }
         layout={"below"}

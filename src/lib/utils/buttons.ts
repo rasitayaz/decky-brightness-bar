@@ -32,7 +32,7 @@ export enum ULUpperButtons {
 
 export function isPressed(
   buttonId: ULButtons | ULUpperButtons,
-  buttons: number
+  buttons: number,
 ) {
   return buttons && buttons & (1 << buttonId) ? true : false;
 }

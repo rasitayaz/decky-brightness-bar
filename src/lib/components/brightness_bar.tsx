@@ -1,4 +1,4 @@
-import { findModuleChild } from "decky-frontend-lib";
+import * as DFL from "decky-frontend-lib";
 import { VFC, useEffect, useState } from "react";
 import { appContext } from "../utils/context";
 import { Setting } from "../utils/settings";
@@ -12,52 +12,63 @@ enum UIComposition {
   OverlayKeyboard = 4,
 }
 
-type UseUIComposition = (composition: UIComposition) => {
+type UseUIComposition = (
+  composition: UIComposition,
+  name: string,
+) => {
   releaseComposition: () => void;
 };
 
-const useUIComposition: UseUIComposition = findModuleChild((m) => {
-  if (typeof m !== "object") return undefined;
-  for (let prop in m) {
-    if (
-      typeof m[prop] === "function" &&
-      m[prop].toString().includes("AddMinimumCompositionStateRequest") &&
-      m[prop].toString().includes("ChangeMinimumCompositionStateRequest") &&
-      m[prop].toString().includes("RemoveMinimumCompositionStateRequest") &&
-      !m[prop].toString().includes("m_mapCompositionStateRequests")
-    ) {
-      return m[prop];
-    }
-  }
-});
+function isUICompositionHook(value: unknown): value is UseUIComposition {
+  if (typeof value !== "function") return false;
+  const source = Function.prototype.toString.call(value);
+  return (
+    source.includes("AddMinimumCompositionStateRequest") &&
+    source.includes("ChangeMinimumCompositionStateRequest") &&
+    source.includes("RemoveMinimumCompositionStateRequest") &&
+    !source.includes("m_mapCompositionStateRequests")
+  );
+}
 
-const UICompositionProxy: VFC = () => {
-  useUIComposition(UIComposition.Notification);
-  return null;
+// Decky 4 exposes unexported Steam module variables through findVar.
+const { findVar } = DFL as typeof DFL & {
+  findVar?: (
+    filter: typeof isUICompositionHook,
+  ) => UseUIComposition | undefined;
 };
 
-let triggeredAt = 0;
-let controllingBrightness = true; // Always show brightness bar when brightness changes
-let brightnessLock = false;
+const useUIComposition: UseUIComposition | undefined =
+  findVar?.(isUICompositionHook) ??
+  DFL.findModuleChild((module) => {
+    if (!module || typeof module !== "object") return undefined;
+    return Object.values(module).find(isUICompositionHook);
+  });
+
+const UICompositionProxy: VFC = useUIComposition
+  ? () => {
+      useUIComposition(UIComposition.Notification, "BrightnessBar");
+      return null;
+    }
+  : () => null;
 
 export const BrightnessBar: VFC = () => {
   const { settings } = appContext;
 
   const [barColor, setBarColor] = useState<string>(settings.defaults.barColor);
   const [emptyBarColor, setEmptyBarColor] = useState<string>(
-    settings.defaults.emptyBarColor
+    settings.defaults.emptyBarColor,
   );
   const [containerColor, setContainerColor] = useState<string>(
-    settings.defaults.containerColor
+    settings.defaults.containerColor,
   );
   const [iconColor, setIconColor] = useState<string>(
-    settings.defaults.iconColor
+    settings.defaults.iconColor,
   );
   const [containerRadius, setContainerRadius] = useState<string>(
-    settings.defaults.containerRadius
+    settings.defaults.containerRadius,
   );
   const [containerShadow, setContainerShadow] = useState<boolean>(
-    settings.defaults.containerShadow
+    settings.defaults.containerShadow,
   );
 
   useEffect(() => {
@@ -78,38 +89,66 @@ export const BrightnessBar: VFC = () => {
     };
   }, []);
 
-  const [brightnessPercentage, setBrightnessPercentage] = useState(0);
+  const [brightnessPercentage, setBrightnessPercentage] = useState<
+    number | null
+  >(null);
   const [visible, setVisible] = useState(false);
+  const [previewVisible, setPreviewVisible] = useState(
+    appContext.previewVisible,
+  );
+  const barVisible = visible || previewVisible;
+
+  useEffect(() => {
+    const context = appContext;
+    const updatePreview = () => setPreviewVisible(context.previewVisible);
+    context.previewEvents.addEventListener("change", updatePreview);
+    updatePreview();
+    return () =>
+      context.previewEvents.removeEventListener("change", updatePreview);
+  }, []);
 
   useEffect(() => {
     const brightnessRegistration =
       window.SteamClient.System.Display.RegisterForBrightnessChanges(
-        async (data: { flBrightness: number }) => {
-          triggeredAt = Date.now();
+        (data: { flBrightness: number }) => {
           setBrightnessPercentage(Math.round(data.flBrightness * 100));
-
-          if (brightnessLock || !controllingBrightness) return;
-
-          brightnessLock = true;
-
-          const displayDuration = 1000;
-
-          setVisible(true);
-
-          while (Date.now() - triggeredAt < displayDuration - 100) {
-            await new Promise((resolve) =>
-              setTimeout(resolve, displayDuration)
-            );
-          }
-
-          setVisible(false);
-
-          brightnessLock = false;
-        }
+        },
       );
 
+    return () => brightnessRegistration.unregister();
+  }, []);
+
+  useEffect(() => {
+    const { serverAPI } = appContext;
+    let disposed = false;
+
+    async function watchShortcut() {
+      let previous: boolean | null = null;
+      while (!disposed) {
+        try {
+          const args: { previous: boolean | null } = { previous };
+          const response = await serverAPI.callPluginMethod<
+            typeof args,
+            boolean
+          >("wait_for_shortcut_visibility", args);
+          if (disposed) return;
+          if (response.success) {
+            previous = response.result;
+            setVisible(response.result);
+            continue;
+          }
+        } catch {
+          if (disposed) return;
+        }
+        previous = null;
+        setVisible(false);
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+    }
+
+    watchShortcut();
     return () => {
-      brightnessRegistration.unregister();
+      disposed = true;
     };
   }, []);
 
@@ -123,7 +162,9 @@ export const BrightnessBar: VFC = () => {
         background: containerColor,
         color: iconColor,
         boxShadow:
-          visible && containerShadow ? "0px 0px 10px rgb(0 0 0 / 50%)" : "none",
+          barVisible && containerShadow
+            ? "0px 0px 10px rgb(0 0 0 / 50%)"
+            : "none",
         borderRadius: containerRadius,
         display: "flex",
         flexDirection: "row",
@@ -136,11 +177,11 @@ export const BrightnessBar: VFC = () => {
         paddingBottom: 7,
         zIndex: 7001, // volume bar is 7000
         position: "fixed",
-        transform: `translateY(${visible ? 0 : -150}%)`,
+        transform: `translateY(${barVisible ? 0 : -150}%)`,
         transition: "transform 0.22s cubic-bezier(0, 0.73, 0.48, 1)",
       }}
     >
-      {visible && <UICompositionProxy />}
+      {barVisible && <UICompositionProxy />}
       <BrightnessIcon size={20} />
       <div
         id="brightness_bar"
@@ -155,7 +196,7 @@ export const BrightnessBar: VFC = () => {
           style={{
             display: "block",
             height: "100%",
-            width: `${brightnessPercentage}%`,
+            width: `${brightnessPercentage ?? (previewVisible ? 50 : 0)}%`,
             backgroundColor: barColor,
             borderRadius: 3,
           }}

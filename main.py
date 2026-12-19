@@ -1,3 +1,4 @@
+import asyncio
 import os
 
 # The decky plugin module is located at decky-loader/plugin
@@ -6,6 +7,7 @@ import os
 import decky_plugin
 
 from settings import SettingsManager
+from brightness_shortcut import ShortcutMonitor
 
 
 # Get environment variable
@@ -13,16 +15,18 @@ settingsDir = os.environ["DECKY_PLUGIN_SETTINGS_DIR"]
 
 settings = SettingsManager(name="settings", settings_directory=settingsDir)
 settings.read()
+shortcut_monitor = ShortcutMonitor()
 
 
 class Plugin:
     # Asyncio-compatible long-running code, executed in a task when the plugin is loaded
     async def _main(self):
-        pass
+        self.shortcut_task = asyncio.create_task(shortcut_monitor.run())
 
     # Function called first during the unload process, utilize this to handle your plugin being removed
     async def _unload(self):
-        pass
+        self.shortcut_task.cancel()
+        await asyncio.gather(self.shortcut_task, return_exceptions=True)
 
     # Migrations that should be performed before entering `_main()`.
     async def _migration(self):
@@ -53,6 +57,9 @@ class Plugin:
                 decky_plugin.DECKY_USER_HOME, ".local", "share", "decky-template"
             ),
         )
+
+    async def wait_for_shortcut_visibility(self, previous):
+        return await shortcut_monitor.wait_for_visibility(previous)
 
     async def settings_load(self, key: str, defaults):
         decky_plugin.logger.info("Get {}".format(key))

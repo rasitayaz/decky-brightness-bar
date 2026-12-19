@@ -1,3 +1,9 @@
+## 1.1.0
+
+- Added a live brightness bar preview while the plugin settings are open. [#13](https://github.com/rasitayaz/decky-brightness-bar/issues/13)
+- Fixed unintended brightness bar pop-ups caused by automatic brightness changes. [#14](https://github.com/rasitayaz/decky-brightness-bar/issues/14)
+- Fixed crashes with Decky Loader 4 and the latest Steam client. [#15](https://github.com/rasitayaz/decky-brightness-bar/issues/15)
+
 ## 1.0.4
 
 - Removed dependency to old 'RegisterForControllerStateChanges' and 'RegisterForControllerCommandMessages' APIs to make the plugin compatible with the latest SteamOS versions. (Thanks to @Lexodeus)
