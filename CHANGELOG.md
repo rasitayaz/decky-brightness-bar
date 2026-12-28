@@ -3,6 +3,7 @@
 - Added a live brightness bar preview while the plugin settings are open. [#13](https://github.com/rasitayaz/decky-brightness-bar/issues/13)
 - Fixed unintended brightness bar pop-ups caused by automatic brightness changes. [#14](https://github.com/rasitayaz/decky-brightness-bar/issues/14)
 - Fixed crashes with Decky Loader 4 and the latest Steam client. [#15](https://github.com/rasitayaz/decky-brightness-bar/issues/15)
+- Fixed the Container Shadow toggle reverting after closing and reopening the plugin settings.
 
 ## 1.0.4
 

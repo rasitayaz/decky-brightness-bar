@@ -12,6 +12,7 @@ function createHarness() {
   let brightnessCallback;
   let barComponent;
   const requests = [];
+  const savedSettings = new Map();
   const react = {
     createElement: (type, props, ...children) => ({ type, props, children }),
     useState(initial) {
@@ -67,13 +68,23 @@ function createHarness() {
       if (method === "wait_for_shortcut_visibility") {
         return new Promise((resolve) => requests.push({ args, resolve }));
       }
-      return Promise.resolve({ success: true, result: args.defaults });
+      if (method === "settings_save") {
+        return flush().then(() => {
+          savedSettings.set(args.key, args.value);
+          return { success: true };
+        });
+      }
+      return Promise.resolve({
+        success: true,
+        result: savedSettings.get(args.key) ?? args.defaults,
+      });
     },
   };
   const DFL = {
     definePlugin: (factory) => factory,
     findModuleChild: () => undefined,
     staticClasses: {},
+    ToggleField: "ToggleField",
   };
   const plugin = vm.runInNewContext(bundle, {
     window,
@@ -95,6 +106,11 @@ function createHarness() {
       await flush();
     },
     openSettings: () => mount(plugin.content.type),
+    shadow: () => render(bar).props.style.boxShadow,
+    shadowToggle: (settings) =>
+      render(settings)
+        .children[1].children.flatMap((row) => row.children)
+        .find((child) => child.type === "ToggleField").props,
     closeSettings: unmount,
     dispose: () => unmount(bar),
     pendingRequests: () => requests.length,
@@ -138,6 +154,27 @@ test("settings preview stays visible independently of shortcut visibility", asyn
   assert.equal(app.shown(), true);
   app.closeSettings(settings);
   assert.equal(app.shown(), false);
+  app.dispose();
+  await app.nextVisibility(false);
+});
+
+test("turning off Container Shadow updates the bar and survives reopening settings", async () => {
+  const app = createHarness();
+  const settings = app.openSettings();
+  await flush();
+  assert.equal(app.shadowToggle(settings).checked, true);
+  assert.notEqual(app.shadow(), "none");
+
+  app.shadowToggle(settings).onChange(false);
+  await flush();
+  assert.equal(app.shadow(), "none");
+  app.closeSettings(settings);
+
+  const reopened = app.openSettings();
+  await flush();
+  assert.equal(app.shadowToggle(reopened).checked, false);
+  assert.equal(app.shadow(), "none");
+  app.closeSettings(reopened);
   app.dispose();
   await app.nextVisibility(false);
 });
