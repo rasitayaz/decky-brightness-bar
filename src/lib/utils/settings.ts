@@ -43,7 +43,7 @@ export class Settings {
   }
 
   async load(key: Setting) {
-    if (this.cache[key]) {
+    if (this.cache[key] !== undefined) {
       return this.cache[key];
     }
 
